@@ -30,6 +30,11 @@ cs: {
  e_not_owner: "Playlist na {service} není tvůj, takže z něj nejde mazat.", e_login_cancelled: "Přihlášení nebylo dokončené.", e_no_browser: "Nenašel jsem Chrome, Edge ani Brave. Použij ruční vložení hlaviček.", e_bad_client_id: "Client ID má 32 znaků, jen číslice a písmena a až f.",
  e_bad_headers: "V textu chybí cookie z YouTube Music. Zkopíruj celé hlavičky požadavku.", e_other_account: "Přihlásil ses jiným Spotify účtem než tady v programu.", e_pick_playlist: "Vyber playlist aspoň na jedné straně.", e_pair_exists: "Jeden z playlistů už je propojený.",
  e_autostart_blocked: "Správce počítače nedovoluje spouštění po přihlášení.", e_stopped: "Zastaveno. Hotová práce je uložená.", e_unexpected: "Nečekaná chyba ({detail}).", e_bad_request: "Tohle se nepovedlo. Spusť program znovu.",
+ webbg: "Webová verze pracuje, jen když je tahle stránka otevřená. Zmeškanou synchronizaci dožene, jakmile stránku znovu otevřeš. Všechno zůstává v tomhle prohlížeči.", webprog: "Chceš synchronizaci na pozadí, nebo bez Spotify Premium? Stáhni program pro Windows nebo Mac",
+ webfree: "Bez Premium to jde jen v programu pro počítač, webová stránka se k veřejným playlistům nedostane.", webfreed: "(jen v programu ke stažení)",
+ g1: "Otevři", g2: "založ projekt a zapni YouTube Data API v3 (Enable).", g3: "V části", g4: "vyplň název, zvol External a pod Audience přidej svůj mail mezi Test users.", g5: "V části Clients vytvoř klienta typu Web application a do Authorized redirect URIs vlož přesně:", g6: "Zkopíruj Client ID a vlož ho sem:",
+ gwhy: "Každý si zakládá vlastní, zdarma. Google při přihlášení upozorní, že aplikace není ověřená. Je to ta tvoje, takže pokračuj. (Limit od Googlu: asi 100 nových skladeb ze Spotify do YouTube Music za den.)", gid: "Client ID, končí na apps.googleusercontent.com",
+ e_bad_google_id: "Tohle není Client ID od Googlu. Končí na .apps.googleusercontent.com.", e_yt_quota: "Denní limit YouTube je vyčerpaný. Hotová práce je uložená a zbytek se dodělá zítra.", e_yt_api_off: "V projektu na Google Cloud není zapnuté YouTube Data API v3. Zapni ho a zkus to za pár minut znovu.", e_yt_scope: "Při přihlášení ke Googlu je potřeba povolit správu YouTube účtu. Přihlas se znovu a zaškrtni to.", e_yt_no_channel: "Tenhle Google účet nemá kanál na YouTube, bez něj nejdou playlisty upravovat. Založ ho na youtube.com a přihlas se znovu.",
  damaged: "Uložená data nešla přečíst, je potřeba se přihlásit znovu."
 },
 en: {
@@ -62,10 +67,15 @@ en: {
  e_not_owner: "The playlist on {service} is not yours, so songs cannot be removed from it.", e_login_cancelled: "The sign in was not finished.", e_no_browser: "Chrome, Edge or Brave was not found. Paste the headers by hand instead.", e_bad_client_id: "The Client ID has 32 characters, only digits and letters a to f.",
  e_bad_headers: "The text has no YouTube Music cookie. Copy all of the request headers.", e_other_account: "You signed in with a different Spotify account than in this program.", e_pick_playlist: "Pick a playlist on at least one side.", e_pair_exists: "One of these playlists is already linked.",
  e_autostart_blocked: "The administrator of this computer does not allow starting at sign in.", e_stopped: "Stopped. Finished work is saved.", e_unexpected: "Unexpected error ({detail}).", e_bad_request: "That did not work. Start the program again.",
+ webbg: "The web version works only while this page is open. A missed sync is caught up as soon as you open the page again. Everything stays in this browser.", webprog: "Want syncing in the background, or without Spotify Premium? Download the program for Windows or Mac",
+ webfree: "Without Premium it works only in the desktop program, a web page cannot reach the public playlists.", webfreed: "(only in the program to download)",
+ g1: "Open", g2: "create a project and enable YouTube Data API v3.", g3: "In", g4: "fill in a name, choose External and add your email to Test users under Audience.", g5: "Under Clients create a client of the type Web application and paste exactly this into Authorized redirect URIs:", g6: "Copy the Client ID and paste it here:",
+ gwhy: "Everyone creates their own, for free. While signing in, Google warns that the app is not verified. It is your own app, so continue. (Google's limit: about 100 new songs a day from Spotify to YouTube Music.)", gid: "Client ID, ends with apps.googleusercontent.com",
+ e_bad_google_id: "This is not a Google Client ID. It ends with .apps.googleusercontent.com.", e_yt_quota: "The daily YouTube limit is used up. Finished work is saved and the rest follows tomorrow.", e_yt_api_off: "YouTube Data API v3 is not enabled in your Google Cloud project. Enable it and try again in a few minutes.", e_yt_scope: "The Google sign in has to include managing your YouTube account. Sign in again and tick it.", e_yt_no_channel: "This Google account has no YouTube channel and playlists cannot be edited without one. Create it on youtube.com and sign in again.",
  damaged: "The saved data could not be read, please sign in again."
 }};
 const NAMES = {sp: "Spotify", yt: "YouTube Music", spotify: "Spotify", youtube: "YouTube Music"};
-try { if (location.hash.length > 1) { sessionStorage.token = location.hash.slice(1); history.replaceState(null, "", "/"); } } catch {}
+try { if (!window.BACKEND && location.hash.length > 1) { sessionStorage.token = location.hash.slice(1); history.replaceState(null, "", "/"); } } catch {}
 const token = (() => { try { return sessionStorage.token || ""; } catch { return ""; } })();
 let S = null, lists = null, adding = false, note = null, ended = false, dead = false, shown = "", cloudText = null;
 const ui = {};                                   // values typed by the user survive a redraw
@@ -98,6 +108,7 @@ function h(tag, attrs, ...kids) {                 // text always goes in as text
   return el;
 }
 async function call(path, body) {
+  if (window.BACKEND) return window.BACKEND(path, body);   // the web version answers in the browser itself
   const r = await fetch(path, {method: body === undefined ? "GET" : "POST", headers: {"X-Token": token},
     body: body === undefined ? undefined : JSON.stringify(body)});
   return r.json();
@@ -116,6 +127,7 @@ function field(tag, key, attrs) {
   el.value = ui[key] ?? ""; return el;
 }
 
+const programLink = () => h("p", {class: "small"}, h("a", {href: "https://github.com/Berwiin/playlist-sync/releases/latest", target: "_blank", rel: "noreferrer", style: "color:inherit"}, t("webprog")));
 function spotifyCard() {
   const a = S.accounts.spotify, card = h("div", {class: "card sp"}, h("h2", {}, "Spotify"));
   const expired = S.pairs.some(p => p.last?.error?.code === "need_login" && p.last.error.service === "spotify");
@@ -129,8 +141,9 @@ function spotifyCard() {
     const plan = ui.plan || "prem";
     card.append(h("div", {class: "plans"}, ["prem", "free"].map(p => h("label", {class: "plan"},
       h("input", {type: "radio", name: "plan", id: "plan" + p, checked: plan === p, onchange: () => { ui.plan = p; draw(true); }}),
-      h("span", {}, h("b", {}, t(p)), " ", h("span", {class: "small soft"}, t(p + "d")))))));
-    if (plan === "free") card.append(h("p", {}, t("free1")), btn(t("freeon"), () => act("/api/spotify/free"), "main"), h("p", {class: "small soft"}, t("freetip")));
+      h("span", {}, h("b", {}, t(p)), " ", h("span", {class: "small soft"}, t(S.web && p === "free" ? "webfreed" : p + "d")))))));
+    if (plan === "free" && S.web) card.append(h("p", {}, t("webfree")), programLink(), h("p", {class: "small soft"}, t("freetip")));
+    else if (plan === "free") card.append(h("p", {}, t("free1")), btn(t("freeon"), () => act("/api/spotify/free"), "main"), h("p", {class: "small soft"}, t("freetip")));
     else card.append(h("ol", {},
       h("li", {}, t("sp1") + " ", h("a", {href: "https://developer.spotify.com/dashboard", target: "_blank", rel: "noreferrer", style: "color:inherit"}, "developer.spotify.com/dashboard"), " " + t("sp2")),
       h("li", {}, t("sp3") + " ", h("code", {}, S.redirect)), h("li", {}, t("sp4"))),
@@ -148,9 +161,17 @@ function youtubeCard() {
   if (S.yt_login.busy) card.append(h("p", {role: "status"}, t("ytwait")), btn(t("cancel"), () => act("/api/youtube/cancel")));
   else if (a) card.append(h("p", {class: "who"}, a.name), h("div", {class: "row"},
     btn(t("again"), login, expired ? "main" : ""), btn(t("disconnect"), () => act("/api/youtube/logout"), "plain")));
-  else card.append(h("p", {}, t("ytwhy")), btn(t("connect"), login, "main"));
+  else if (S.web) {
+    const link = (text, href) => h("a", {href, target: "_blank", rel: "noreferrer", style: "color:inherit"}, text);
+    card.append(h("ol", {}, h("li", {}, t("g1") + " ", link("Google Cloud", "https://console.cloud.google.com/apis/library/youtube.googleapis.com"), ", " + t("g2")),
+        h("li", {}, t("g3") + " ", link("Google Auth Platform", "https://console.cloud.google.com/auth/overview"), " " + t("g4")),
+        h("li", {}, t("g5") + " ", h("code", {}, S.redirect)), h("li", {}, t("g6"))),
+      field("input", "googleid", {type: "text", placeholder: t("gid"), "aria-label": "Google Client ID", spellcheck: "false", autocomplete: "off"}),
+      h("div", {class: "row", style: "margin-top:10px"}, btn(t("connect"), () => act("/api/youtube/login", {client_id: ui.googleid || ""}), "main")),
+      h("p", {class: "small soft"}, t("gwhy")));
+  } else card.append(h("p", {}, t("ytwhy")), btn(t("connect"), login, "main"));
   if (S.yt_login.error) card.append(h("div", {class: "bad", role: "alert"}, err(S.yt_login.error)));
-  if (!a && !S.yt_login.busy) card.append(h("details", {open: !!ui.alt, ontoggle: e => ui.alt = e.target.open}, h("summary", {}, t("ytalt")),
+  if (!a && !S.yt_login.busy && !S.web) card.append(h("details", {open: !!ui.alt, ontoggle: e => ui.alt = e.target.open}, h("summary", {}, t("ytalt")),
     h("p", {class: "small"}, t("ytaltd")), field("textarea", "raw", {"aria-label": t("ytalt"), spellcheck: "false"}),
     btn(t("paste"), async () => { const r = await act("/api/youtube/paste", {text: ui.raw || ""}); if (!r.error) { ui.raw = ""; refresh(true); } })));
   return card;
@@ -216,11 +237,11 @@ function settingsCard() {
   return h("section", {}, h("div", {class: "head"}, h("h2", {}, t("settings"))), h("div", {class: "card set"},
     h("div", {}, h("label", {class: "check"}, h("input", {type: "checkbox", checked: s.auto, onchange: e => set({auto: e.target.checked})}), t("auto"))),
     h("div", {class: "row"}, h("label", {for: "hours"}, t("every")), often),
-    h("div", {}, h("label", {class: "check"}, h("input", {type: "checkbox", checked: s.autostart, onchange: e => set({autostart: e.target.checked})}), t("autostart"))),
-    h("p", {class: "small soft"}, t("bg")), btn(t("quit"), () => { ended = true; call("/api/quit", {}).catch(() => {}); draw(true); })));
+    S.web ? [h("p", {class: "small soft"}, t("webbg")), programLink()] : [h("div", {}, h("label", {class: "check"}, h("input", {type: "checkbox", checked: s.autostart, onchange: e => set({autostart: e.target.checked})}), t("autostart"))),
+    h("p", {class: "small soft"}, t("bg")), btn(t("quit"), () => { ended = true; call("/api/quit", {}).catch(() => {}); draw(true); })]));
 }
 function cloudCard() {
-  if (!S.accounts.spotify || !S.accounts.youtube || !S.pairs.length) return null;
+  if (S.web || !S.accounts.spotify || !S.accounts.youtube || !S.pairs.length) return null;
   return h("section", {}, h("details", {class: "card", open: !!ui.cloud, ontoggle: e => ui.cloud = e.target.open}, h("summary", {}, t("cloud")),
     h("p", {}, t("cloudd")), h("div", {class: "bad"}, t("cloudw")), h("div", {class: "row", style: "margin-top:12px"},
     (S.cloud || cloudText) ? btn(t("copy"), async () => {

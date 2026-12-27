@@ -20,7 +20,19 @@ V [Releases](../../releases/latest) si stáhni:
 
 Program není podepsaný placeným certifikátem, proto ta varování.
 
-### První nastavení (asi 5 minut)
+Nebo použij [webovou verzi](https://berwiin.github.io/playlist-sync/), ta se nestahuje vůbec.
+
+### Co si vybrat
+
+| | Program | Webová verze |
+|---|---|---|
+| Stahování | jeden soubor | nic, běží i v telefonu |
+| Automatika | na pozadí, i bez okna | jen s otevřenou stránkou, zmeškané dožene po otevření |
+| Spotify bez Premium | ano, s omezením | ne (jen s půjčeným Client ID) |
+| YouTube Music | jen přihlášení | vlastní Client ID od Googlu, jednorázově asi 10 minut |
+| Nové skladby do YouTube Music | bez pevného limitu | asi 100 za den |
+
+### První nastavení programu (asi 5 minut)
 
 Program nabízí u Spotify dvě možnosti:
 
@@ -54,6 +66,16 @@ Chceš oba směry bez vlastního Premium? Spotify povoluje, aby ti Client ID pů
 2. Přihlas se ke svému Google účtu, okno se samo zavře.
 
 Pak už jen **Přidat dvojici**, vybrat playlisty a hotovo.
+
+### Nastavení webové verze
+
+1. **Spotify:** stejně jako u programu s Premium, jen do **Redirect URIs** vlož adresu, kterou ukáže stránka.
+2. **Google:** v [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com) založ projekt a zapni **YouTube Data API v3**.
+3. V [Google Auth Platform](https://console.cloud.google.com/auth/overview) vyplň název, zvol **External** a pod **Audience** přidej svůj mail mezi **Test users**.
+4. V části **Clients** vytvoř klienta typu **Web application**, do **Authorized redirect URIs** vlož adresu ze stránky a zkopíruj **Client ID** zpátky.
+5. Při přihlášení Google upozorní, že aplikace není ověřená. Je to ta tvoje, takže pokračuj.
+
+Webová verze nemá žádný server. Přihlášení i seznam propojení zůstávají v tvém prohlížeči a stránka mluví přímo se Spotify a YouTube. Na cizím nebo společném počítači ji nepoužívej. Když vymažeš data prohlížeče, propojení si nastavíš znovu.
 
 ### Jak se to chová
 
@@ -105,7 +127,9 @@ Pick a playlist on Spotify and one on YouTube Music and the program keeps them t
 
 Get `PlaylistSync.exe` (Windows 10 and 11, no installation, no administrator rights) or `PlaylistSync-Mac.zip` (Apple silicon) from [Releases](../../releases/latest). The program is not signed with a paid certificate, so Windows asks for **More info → Run anyway** and macOS for **System Settings → Privacy & Security → Open Anyway**.
 
-### Setup
+There is also a [web version](https://berwiin.github.io/playlist-sync/) with nothing to download. It works only while the page is open (a missed sync is caught up when you open it), needs Spotify Premium or a lent Client ID, needs your own Google Client ID and can add about 100 new songs a day to YouTube Music. The page shows the steps. It has no server: everything stays in your browser, so do not use it on a shared computer.
+
+### Setup of the program
 
 1. **Spotify with Premium** (both ways, private playlists too, any length): create an app at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), tick **Web API**, paste the redirect address shown in the program (usually `http://127.0.0.1:43117/callback`) and copy the **Client ID** into the program. No client secret is needed.
    **Spotify without Premium** (only from Spotify to YouTube Music, only public playlists, only the first 100 songs): pick **Without Premium** and paste a link to your public playlist for each pair. This reads the player Spotify offers for embedding on websites. It is not an official interface for programs and Spotify's terms restrict automated reading of its pages, so use it sensibly and expect that it may stop working. Someone with Premium can also lend you their Client ID by adding you in **User Management** (5 people at most), which gives you both ways.
