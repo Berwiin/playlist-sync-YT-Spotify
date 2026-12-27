@@ -122,6 +122,25 @@ async function act(path, body = {}) {
   return answer;
 }
 const btn = (text, onclick, cls = "", more = {}) => h("button", {type: "button", class: cls, onclick, ...more}, text);
+const SVG = "http://www.w3.org/2000/svg";
+function arrows(frame) {                          // green goes right, red comes back
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 32 32"); svg.setAttribute("aria-hidden", "true");
+  if (frame) { const r = document.createElementNS(SVG, "rect"); for (const [k, v] of [["width", 32], ["height", 32], ["rx", 9], ["fill", "rgba(0,0,0,.55)"]]) r.setAttribute(k, v); svg.append(r); }
+  for (const [d, color] of [["M7 12.5h16l-5-5", "#45f08a"], ["M25 19.5H9l5 5", "#ff6b7d"]]) {
+    const p = document.createElementNS(SVG, "path");
+    for (const [k, v] of [["d", d], ["stroke", color], ["fill", "none"], ["stroke-width", 2.9], ["stroke-linecap", "round"], ["stroke-linejoin", "round"]]) p.setAttribute(k, v);
+    svg.append(p);
+  }
+  return svg;
+}
+function cover(side, name) {
+  let n = 0;
+  for (const c of name) n = (n * 31 + c.codePointAt(0)) % 997;
+  const el = h("div", {class: "cover " + side, "aria-hidden": "true"}, ([...name.trim()][0] || "♪").toUpperCase());
+  el.style.setProperty("--h", n % 60);
+  return el;
+}
 function field(tag, key, attrs) {
   const el = h(tag, {id: key, ...attrs, oninput: e => ui[key] = e.target.value});
   el.value = ui[key] ?? ""; return el;
@@ -129,12 +148,12 @@ function field(tag, key, attrs) {
 
 const programLink = () => h("p", {class: "small"}, h("a", {href: "https://github.com/Berwiin/playlist-sync-YT-Spotify/releases/latest", target: "_blank", rel: "noreferrer", style: "color:inherit"}, t("webprog")));
 function spotifyCard() {
-  const a = S.accounts.spotify, card = h("div", {class: "card sp"}, h("h2", {}, "Spotify"));
+  const a = S.accounts.spotify, card = h("div", {class: "glass card sp"}, h("h2", {}, "Spotify"));
   const expired = S.pairs.some(p => p.last?.error?.code === "need_login" && p.last.error.service === "spotify");
   const login = id => act("/api/spotify/login", {client_id: id});
   if (a?.free) card.append(h("p", {class: "who"}, t("freewho")), h("p", {class: "small soft"}, t("freed")),
     h("div", {class: "row"}, btn(t("toprem"), () => { ui.plan = "prem"; act("/api/spotify/logout"); })), h("p", {class: "small soft"}, t("freetip")));
-  else if (a) card.append(h("p", {class: "who"}, a.name),
+  else if (a) card.append(h("div", {class: "acc"}, cover("sp", a.name), h("div", {}, h("span", {class: "small soft"}, t("connected")), h("p", {class: "who"}, a.name))),
     h("p", {class: "small soft"}, t("spage", {t: new Date((a.since + 180 * 86400) * 1000).toLocaleDateString(lang() === "cs" ? "cs-CZ" : "en-GB", {day: "numeric", month: "long", year: "numeric"})})),
     h("div", {class: "row"}, btn(t("again"), () => login(a.client_id), expired ? "main" : ""), btn(t("disconnect"), () => act("/api/spotify/logout"), "plain")));
   else {
@@ -155,11 +174,11 @@ function spotifyCard() {
   return card;
 }
 function youtubeCard() {
-  const a = S.accounts.youtube, card = h("div", {class: "card yt"}, h("h2", {}, "YouTube Music"));
+  const a = S.accounts.youtube, card = h("div", {class: "glass card yt"}, h("h2", {}, "YouTube Music"));
   const expired = S.pairs.some(p => p.last?.error?.code === "need_login" && p.last.error.service === "youtube");
   const login = () => act("/api/youtube/login");
   if (S.yt_login.busy) card.append(h("p", {role: "status"}, t("ytwait")), btn(t("cancel"), () => act("/api/youtube/cancel")));
-  else if (a) card.append(h("p", {class: "who"}, a.name), h("div", {class: "row"},
+  else if (a) card.append(h("div", {class: "acc"}, cover("yt", a.name), h("div", {}, h("span", {class: "small soft"}, t("connected")), h("p", {class: "who"}, a.name))), h("div", {class: "row"},
     btn(t("again"), login, expired ? "main" : ""), btn(t("disconnect"), () => act("/api/youtube/logout"), "plain")));
   else if (S.web) {
     const link = (text, href) => h("a", {href, target: "_blank", rel: "noreferrer", style: "color:inherit"}, text);
@@ -179,10 +198,14 @@ function youtubeCard() {
 function pairCard(p) {
   const change = more => act("/api/pairs/save", {id: p.id, mode: p.mode, deletes: p.deletes, on: p.on, ...more});
   const dir = [["yt2sp", "←"], ["both", "⇄"], ["sp2yt", "→"]];
-  const card = h("div", {class: "pair"}, h("div", {class: "wire"},
-    h("div", {}, h("span", {class: "lab sp"}, "Spotify"), h("b", {}, p.sp_name)),
-    h("div", {class: "dir", role: "group"}, dir.map(([m, s]) => btn(s, () => change({mode: m}), "", {disabled: S.free && m !== "sp2yt", title: S.free && m !== "sp2yt" ? t("freeonly") : t(m), "aria-label": t(m), "aria-pressed": String(p.mode === m)}))),
-    h("div", {class: "r"}, h("span", {class: "lab yt"}, "YouTube Music"), h("b", {}, p.yt_name))));
+  const at = {yt2sp: 0, both: 1, sp2yt: 2}[p.mode], slider = h("i", {});
+  slider.style.setProperty("--at", ui["at" + p.id] ?? at);   // drawn in its old place first, so that it glides to the new one
+  if (ui["at" + p.id] !== at) requestAnimationFrame(() => requestAnimationFrame(() => slider.style.setProperty("--at", at)));
+  ui["at" + p.id] = at;
+  const card = h("div", {class: "glass pair"}, h("div", {class: "wire"},
+    h("div", {class: "end"}, cover("sp", p.sp_name), h("div", {}, h("span", {class: "lab sp"}, "Spotify"), h("b", {}, p.sp_name))),
+    h("div", {class: "dir", role: "group"}, slider, dir.map(([m, s]) => btn(s, () => change({mode: m}), "", {disabled: S.free && m !== "sp2yt", title: S.free && m !== "sp2yt" ? t("freeonly") : t(m), "aria-label": t(m), "aria-pressed": String(p.mode === m)}))),
+    h("div", {class: "end r"}, cover("yt", p.yt_name), h("div", {}, h("span", {class: "lab yt"}, "YouTube Music"), h("b", {}, p.yt_name)))));
   if (S.running === p.id) {
     const g = S.progress;
     card.append(h("progress", g.total ? {max: g.total, value: g.n || 0} : {}), h("p", {class: "small", role: "status"}, t("s_" + g.step, g)));
@@ -204,7 +227,7 @@ function pairCard(p) {
   return card;
 }
 function addCard() {
-  if (!lists) return h("div", {class: "pair", role: "status"}, t("loading"));
+  if (!lists) return h("div", {class: "glass pair", role: "status"}, t("loading"));
   const pick = side => {
     const el = h("select", {id: "pick" + side, onchange: e => { ui["pick" + side] = e.target.value; draw(true); }},
       h("option", {value: ""}, t("choose")), h("option", {value: "new"}, "+ " + t("newlist")),
@@ -216,7 +239,7 @@ function addCard() {
       oninput: e => { ui.picksp = e.target.value; document.getElementById("link").disabled = !(ui.picksp && ui.pickyt); }}), h("p", {class: "small soft"}, t("splinkh")));
   const a = ui.picksp, b = ui.pickyt, ready = a && b && !(a === "new" && b === "new");
   const name = (side, id) => lists[side].find(p => p.id === id)?.name || "";
-  return h("div", {class: "pair"}, h("div", {class: "new"}, S.free ? link() : pick("sp"), pick("yt")), h("div", {class: "row", style: "margin-top:14px"},
+  return h("div", {class: "glass pair"}, h("div", {class: "new"}, S.free ? link() : pick("sp"), pick("yt")), h("div", {class: "row", style: "margin-top:14px"},
     btn(t("save"), async () => {
       const a = ui.picksp, b = ui.pickyt;
       const r = await act("/api/pairs/save", {sp: a === "new" ? "" : a, yt: b === "new" ? "" : b, sp_name: name("sp", a), yt_name: name("yt", b), mode: S.free ? "sp2yt" : "both", deletes: false});
@@ -234,7 +257,7 @@ function settingsCard() {
   const s = S.settings, set = body => act("/api/settings", body);
   const often = h("select", {id: "hours", style: "width:auto", onchange: e => set({hours: +e.target.value})}, [6, 12, 24].map(n => h("option", {value: String(n)}, t("h" + n))));
   often.value = s.hours;
-  return h("section", {}, h("div", {class: "head"}, h("h2", {}, t("settings"))), h("div", {class: "card set"},
+  return h("section", {}, h("div", {class: "head"}, h("h2", {}, t("settings"))), h("div", {class: "glass card set"},
     h("div", {}, h("label", {class: "check"}, h("input", {type: "checkbox", checked: s.auto, onchange: e => set({auto: e.target.checked})}), t("auto"))),
     h("div", {class: "row"}, h("label", {for: "hours"}, t("every")), often),
     S.web ? [h("p", {class: "small soft"}, t("webbg")), programLink()] : [h("div", {}, h("label", {class: "check"}, h("input", {type: "checkbox", checked: s.autostart, onchange: e => set({autostart: e.target.checked})}), t("autostart"))),
@@ -242,7 +265,7 @@ function settingsCard() {
 }
 function cloudCard() {
   if (S.web || !S.accounts.spotify || !S.accounts.youtube || !S.pairs.length) return null;
-  return h("section", {}, h("details", {class: "card", open: !!ui.cloud, ontoggle: e => ui.cloud = e.target.open}, h("summary", {}, t("cloud")),
+  return h("section", {}, h("details", {class: "glass card", open: !!ui.cloud, ontoggle: e => ui.cloud = e.target.open}, h("summary", {}, t("cloud")),
     h("p", {}, t("cloudd")), h("div", {class: "bad"}, t("cloudw")), h("div", {class: "row", style: "margin-top:12px"},
     (S.cloud || cloudText) ? btn(t("copy"), async () => {
       cloudText = cloudText || (await call("/api/cloud/text", {})).text;
@@ -254,23 +277,68 @@ function draw(force) {
   if (!force && state === shown) return;
   shown = state;
   document.documentElement.lang = lang();
-  const app = document.getElementById("app"), focus = document.activeElement?.id, y = scrollY;
-  if (ended || dead || !S) { app.replaceChildren(h("h1", {}, S || dead ? t(ended ? "quitted" : "gone") : "")); return; }
+  const app = document.getElementById("app"), y = scrollY, all = () => [...app.querySelectorAll("button,input,select,textarea,summary,a")];
+  const had = document.activeElement, focus = had?.id, place = all().indexOf(had), label = had?.textContent;
+  document.body.classList.toggle("lens", LENS);
+  if (ended || dead || !S) { app.replaceChildren(h("div", {class: "hero"}, h("h1", {}, S || dead ? t(ended ? "quitted" : "gone") : ""))); return; }
   const both = S.accounts.spotify && S.accounts.youtube, soon = S.next && S.next * 1000 < Date.now() + 45e3;
   const title = S.running ? t("working") : !both ? t("setup") : !S.pairs.length ? t("nopair") : !S.next ? t("off") : soon ? t("soon") : t("next", {t: when(S.next)});
   app.replaceChildren(
-    h("header", {}, h("div", {}, h("h1", {}, title), h("p", {class: "soft"}, S.last_ok ? t("lastok", {t: when(S.last_ok)}) : t("never"))),
+    h("header", {class: "glass bar"}, h("div", {class: "brand"}, arrows(true), h("span", {}, "Playlist Sync")),
       h("div", {class: "row"}, S.running ? btn(t("stop"), () => act("/api/stop")) : S.pairs.length && both ? btn(t("now"), () => act("/api/sync"), "main") : null,
         btn(lang() === "cs" ? "English" : "Česky", () => act("/api/settings", {lang: lang() === "cs" ? "en" : "cs"}), "plain"))),
+    h("div", {class: "hero"}, h("h1", {}, title), h("p", {}, S.last_ok ? t("lastok", {t: when(S.last_ok)}) : t("never"))),
     ...(S.damaged && !both ? [h("div", {class: "bad", style: "margin-bottom:14px"}, t("damaged"))] : []),
     ...(note ? [h("div", {class: "bad", role: "alert", style: "margin-bottom:14px"}, err(note))] : []),
-    h("div", {class: "sides"}, spotifyCard(), youtubeCard()),
+    h("div", {class: "sides"}, spotifyCard(), youtubeCard(), orb(both)),
     ...(both || S.pairs.length ? [h("section", {}, h("div", {class: "head"}, h("h2", {}, t("pairs")), both && !adding && btn(t("add"), openAdd, S.pairs.length ? "" : "main")),
       adding && addCard(), S.pairs.map(pairCard), !S.pairs.length && !adding && h("p", {class: "soft"}, t("empty")))] : []),
-    settingsCard(), ...[cloudCard()].filter(Boolean), h("p", {class: "small soft"}, "Playlist Sync " + S.version));
-  if (focus) document.getElementById(focus)?.focus();
+    settingsCard(), ...[cloudCard()].filter(Boolean), h("p", {class: "small soft foot2"}, "Playlist Sync " + S.version));
+  const again = focus ? document.getElementById(focus) : place >= 0 ? all()[place] : null;
+  if (again && again.tagName === had.tagName && again.textContent === label) again.focus({preventScroll: true});
   scrollTo(0, y);
+  if (pressed && performance.now() - pressed.at < 700) swing([...app.querySelectorAll("button")].filter(b => b.textContent === pressed.text)[pressed.n], pressed.at - performance.now());
+  light();
 }
+function orb(both) {
+  const el = h("div", {class: "orb" + (S.running ? " run" : both ? "" : " wait"), "aria-hidden": "true"}, arrows());
+  if (S.running) el.firstChild.style.animationDelay = -(performance.now() % 1800) + "ms";   // keeps turning through redraws
+  return el;
+}
+
+// How the glass behaves: the rim follows the pointer, buttons swing after a press, the two big cards tilt a little.
+const LENS = !!navigator.userAgentData?.brands?.some(b => b.brand === "Chromium");   // only Chromium can bend what is behind the glass
+const FINE = matchMedia("(pointer:fine)").matches, CALM = matchMedia("(prefers-reduced-motion:reduce)").matches;
+let mx = -2000, my = -2000, frame = 0, pressed = null;
+function light() {
+  frame = 0;
+  if (!FINE) return;
+  const boxes = [...document.querySelectorAll(".glass")].map(el => [el, el.getBoundingClientRect()]);
+  for (const [el, r] of boxes) {
+    el.style.setProperty("--lx", (mx - r.left).toFixed() + "px");
+    el.style.setProperty("--ly", (my - r.top).toFixed() + "px");
+    if (CALM || !el.parentElement?.classList.contains("sides")) continue;
+    const x = (mx - r.left) / r.width - .5, y = (my - r.top) / r.height - .5, on = Math.abs(x) < .5 && Math.abs(y) < .5 && !el.contains(typingIn());
+    el.style.transition = "transform .35s ease-out";
+    el.style.transform = on ? `perspective(1200px) rotateX(${(-y * 3).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg)` : "";
+  }
+}
+const typingIn = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "") ? document.activeElement : null;
+const ask = () => { frame ||= requestAnimationFrame(light); };
+addEventListener("pointermove", e => { mx = e.clientX; my = e.clientY; ask(); }, {passive: true});
+addEventListener("scroll", ask, {passive: true});
+function swing(b, delay = 0) {
+  if (!b || CALM) return;
+  b.classList.remove("jelly"); void b.offsetWidth;
+  b.style.animationDelay = delay + "ms"; b.classList.add("jelly");
+}
+addEventListener("pointerup", e => {
+  const b = e.target.closest?.("button");
+  if (!b || b.disabled) return;
+  pressed = {text: b.textContent, at: performance.now(), n: [...document.querySelectorAll("button")].filter(x => x.textContent === b.textContent).indexOf(b)};
+  swing(b);
+});
+
 async function refresh(force) {
   if (ended) return;
   try { const r = await call("/api/state"); if (r.error) throw 0; S = r; dead = false; } catch { dead = true; }

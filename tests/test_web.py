@@ -1,6 +1,7 @@
 """The web version is a second implementation of the same rules, so both are fed the same input."""
 import json
 import random
+import runpy
 import shutil
 import subprocess
 from pathlib import Path
@@ -34,6 +35,8 @@ def run_node(data):
 
 
 def test_same_window_and_version():
+    page = runpy.run_path(str(ROOT / "tools/build_web.py"))["page"]
+    assert (ROOT / "docs/index.html").read_text("utf-8") == page()
     assert (ROOT / "docs/app.js").read_bytes().replace(b"\r", b"") == (ROOT / "playlist_sync/web/app.js").read_bytes().replace(b"\r", b"")
     assert f'const VERSION = "{__version__}"' in (ROOT / "docs/backend.js").read_text("utf-8")
 

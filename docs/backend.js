@@ -2,7 +2,7 @@
 // talks to Spotify and YouTube straight from the browser and keeps everything in this browser's storage.
 import {SyncError, bestMatch, emptyState, searchText, syncPair, track} from "./core.js";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const HERE = location.origin + location.pathname.replace(/index\.html$/, "");
 const SP_SCOPE = "playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public";
 const YT_SCOPE = "https://www.googleapis.com/auth/youtube";
