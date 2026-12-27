@@ -105,6 +105,8 @@ def score(a: Track, b: Track) -> float:
                     continue
             closeness = 0.6 if gap is None else 1 - gap / 15
             best = max(best, 0.5 * title + 0.3 * artist + 0.2 * closeness)
+    if best and max((ratio(x, y) for x in artist_names(a) for y in artist_names(b)), default=0) < 0.75:
+        best *= 0.85                             # the artist is only in the title: an upload by somebody else
     return best
 
 

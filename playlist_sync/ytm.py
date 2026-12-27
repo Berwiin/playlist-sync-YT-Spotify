@@ -105,9 +105,12 @@ class YouTubeMusic:
 
     def find(self, track: Track) -> Track | None:
         title, artist = search_text(track)
-        for kind in ("songs", "videos"):
-            rows = self._do(lambda y: y.search(f"{artist} {title}".strip(), filter=kind, limit=10))
-            hit = best_match(track, [self._track(r, r.get("videoId")) for r in rows[:15]])
+        everyone = ", ".join(track.artists[:3])
+        # Album recordings first. Videos only when there is none, because many are copies by strangers.
+        attempts = [(f"{artist} {title}", "songs"), (f"{title} {everyone}", "songs"), (f"{artist} {title}", "videos")]
+        for query, kind in attempts:
+            rows = self._do(lambda y: y.search(query.strip(), filter=kind, limit=20))
+            hit = best_match(track, [self._track(r, r.get("videoId")) for r in rows[:20]])
             if hit:
                 return hit
         return None

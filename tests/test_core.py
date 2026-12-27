@@ -1,7 +1,7 @@
 import pytest
 
 from playlist_sync.engine import Brake, empty_state, sync_pair
-from playlist_sync.matching import score, search_text
+from playlist_sync.matching import best_match, score, search_text
 from playlist_sync.model import RateLimited, Track
 
 T = lambda title, artist, sec=200, id="x": Track(id, title, [artist] if isinstance(artist, str) else artist, sec)
@@ -35,6 +35,11 @@ def test_same(a, b):
 ])
 def test_different(a, b):
     assert score(a, b) == 0 and score(b, a) == 0
+
+
+def test_official_upload_beats_a_copy():
+    copy, real = T("Drake - One Dance", "Random Channel", 173, "copy"), T("One Dance (Official Video)", "Drake", 178, "real")
+    assert best_match(T("One Dance", ["Drake", "Wizkid"], 173), [copy, real]).id == "real"
 
 
 def test_search_text():

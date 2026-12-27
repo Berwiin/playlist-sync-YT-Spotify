@@ -68,6 +68,8 @@ Soubor `PlaylistSync.exe` proto můžeš komukoliv poslat. Tuhle složku nikdy.
 
 > **Než to uděláš:** secret obsahuje přihlášení ke Google účtu, ne jen k YouTube Music. GitHub ho nikomu neukáže, ale kdo může měnit kód ve tvé kopii, dostane se i k němu. Bezpečnější je běh na vlastním počítači, případně samostatný Google účet jen na hudbu.
 
+Ve veřejném repozitáři je běh na GitHubu zdarma. V soukromém se počítá do měsíčního limitu minut a po jeho vyčerpání se nic nespustí.
+
 Google může přihlášení ze serverů GitHubu časem zneplatnit. Workflow pak skončí červeně, GitHub ti pošle mail a text vygeneruješ znovu. Po změně dvojic ho vygeneruj taky znovu. Paměť synchronizace se ukládá zašifrovaně do větve `sync-state` a ve výpisu jsou jen počty.
 
 ### Co je dobré vědět
