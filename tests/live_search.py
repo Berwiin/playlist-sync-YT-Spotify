@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from playlist_sync.model import Track
+from playlist_sync.spotify import SpotifyPublic
 from playlist_sync.ytm import YouTubeMusic
 
 WANTED = [("Bohemian Rhapsody - Remastered 2011", ["Queen"], 354), ("One Dance", ["Drake", "Wizkid", "Kyla"], 173),
@@ -18,4 +19,6 @@ for title, artists, seconds in WANTED:
 rows = yt._do(lambda y: y.search("top hits", filter="community_playlists", limit=5))
 listing = yt.read(rows[0]["browseId"])
 print("public playlist:", len(listing), "tracks, playable", sum(bool(t.id) for t in listing))
-sys.exit(0 if hits >= 6 and listing else 1)
+top = SpotifyPublic().read("37i9dQZF1DXcBWIGoYBM5M")
+print("Spotify without Premium:", len(top), "tracks, first", top[0].artists, top[0].title, top[0].duration)
+sys.exit(0 if hits >= 6 and listing and top else 1)

@@ -99,6 +99,8 @@ class Handler(BaseHTTPRequestHandler):
         def cloud_login():
             if not s.store.secrets.get("youtube") or not s.store.data["pairs"]:
                 raise SyncError("bad_request")
+            if s.free:
+                return s.cloud_free()
             body["client_id"] = s.store.data["accounts"]["spotify"]["client_id"]
             login("cloud")
 
@@ -114,6 +116,7 @@ class Handler(BaseHTTPRequestHandler):
         actions = {
             "/api/settings": lambda: s.settings(body),
             "/api/spotify/login": lambda: login("app"),
+            "/api/spotify/free": s.spotify_free,
             "/api/spotify/logout": s.spotify_logout,
             "/api/youtube/login": s.youtube_login,
             "/api/youtube/cancel": s.yt_cancel.set,

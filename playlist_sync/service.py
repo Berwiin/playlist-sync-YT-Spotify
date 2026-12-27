@@ -29,7 +29,17 @@ class Service:
         self.profile = store.dir / "youtube-profile"
 
     # accounts
-    def _spotify(self) -> spotify.Spotify:
+    @property
+    def free(self) -> bool:
+        """Spotify without Premium: public playlists only, and only from Spotify to YouTube Music."""
+        return bool(self.store.data["accounts"].get("spotify", {}).get("free"))
+
+    def _pair(self, pair: dict) -> dict:
+        return {**pair, "mode": "sp2yt"} if self.free else pair
+
+    def _spotify(self):
+        if self.free:
+            return spotify.SpotifyPublic()
         token = self.store.secrets.get("spotify")
         if not token:
             raise NeedLogin("spotify")
@@ -92,6 +102,15 @@ class Service:
             self.sp_error = {"code": e.code, **e.info}
             return False
 
+    def spotify_free(self):
+        self.pending, self.sp_error = {}, None
+        self.store.set_secret("spotify", None)
+        self._account("spotify", {"id": None, "name": "", "free": True})
+
+    def cloud_free(self):
+        pairs = [self._pair(p) for p in self.store.data["pairs"] if p.get("on", True)]
+        self.cloud_text = cloud.pack({"free": True}, self.store.secrets["youtube"], pairs)
+
     def spotify_logout(self):
         self.store.set_secret("spotify", None)
         self._account("spotify", None)
@@ -131,7 +150,7 @@ class Service:
 
     # playlists and pairs
     def playlists(self) -> dict:
-        return {"sp": self._spotify().playlists(), "yt": self._youtube().playlists()}
+        return {"sp": [] if self.free else self._spotify().playlists(), "yt": self._youtube().playlists()}
 
     def save_pair(self, body: dict):
         mode = body.get("mode")
@@ -139,6 +158,8 @@ class Service:
             raise SyncError("bad_request")
         pairs = self.store.data["pairs"]
         old = next((p for p in pairs if p["id"] == body.get("id")), None)
+        if self.free:
+            mode = "sp2yt"
         if old:
             with self.store.lock:
                 old.update(mode=mode, deletes=bool(body.get("deletes")), on=bool(body.get("on", True)))
@@ -146,10 +167,14 @@ class Service:
             return
         sp, yt = str(body.get("sp") or ""), str(body.get("yt") or "")
         sp_name, yt_name = str(body.get("sp_name") or ""), str(body.get("yt_name") or "")
+        if self.free:
+            sp = spotify.playlist_id(sp)
         if not sp and not yt:
             raise SyncError("pick_playlist")
         if any((sp and p["sp"] == sp) or (yt and p["yt"] == yt) for p in pairs):
             raise SyncError("pair_exists")
+        if self.free:
+            sp_name = self._spotify().name(sp)     # also proves that the playlist is public
         if not sp:
             sp_name = yt_name
             sp = self._spotify().create(sp_name)
@@ -212,7 +237,7 @@ class Service:
                     if shared:
                         raise shared
                     state = data["states"].setdefault(pair["id"], empty_state())
-                    done = sync_pair(pair, state, sides, emit=self._emit, save=self.store.save,
+                    done = sync_pair(self._pair(pair), state, sides, emit=self._emit, save=self.store.save,
                                      stopped=self.cancel.is_set, allow_mass=allow_mass)
                     pair["last"] = {"at": time.time(), "done": done}
                 except SyncError as e:
@@ -259,8 +284,8 @@ class Service:
                   for pid, s in d["states"].items()}
         linked = {pid: len(s.get("links", [])) for pid, s in d["states"].items()}
         return {"settings": d["settings"], "accounts": d["accounts"], "last_ok": d["last_ok"],
-                "pairs": [{**p, "failed": failed.get(p["id"], []), "linked": linked.get(p["id"], 0)}
+                "pairs": [{**self._pair(p), "failed": failed.get(p["id"], []), "linked": linked.get(p["id"], 0)}
                           for p in d["pairs"]],
                 "running": self.running, "progress": self.progress, "next": self.next_run(),
                 "yt_login": self.yt_login, "sp_error": self.sp_error, "cloud": self.cloud_text is not None,
-                "redirect": self.redirect, "damaged": self.store.damaged}
+                "redirect": self.redirect, "free": self.free, "damaged": self.store.damaged}

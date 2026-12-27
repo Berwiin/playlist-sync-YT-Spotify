@@ -1,6 +1,13 @@
-"""Small Spotify Web API client. Uses PKCE, so there is no client secret anywhere."""
+"""Spotify in two ways.
+
+Spotify: the official Web API with a Client ID, which needs Premium. Uses PKCE, so there is no client secret.
+SpotifyPublic: without Premium and without signing in. Reads a public playlist from the player that Spotify
+offers for embedding on websites. It cannot write anything.
+"""
 import base64
 import hashlib
+import json
+import re
 import secrets
 import threading
 import time
@@ -154,3 +161,74 @@ class Spotify:
         for i in range(0, len(ids), 50):
             self._call("DELETE", f"/playlists/{playlist}/items",
                        json={"items": [{"uri": f"spotify:track:{x}"} for x in ids[i:i + 50]]})
+
+
+PUBLIC_LIMIT = 100                              # the embedded player never shows more
+NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
+
+
+def playlist_id(text: str) -> str:
+    """ID from a link, a spotify: address or a bare ID."""
+    text = (text or "").strip()
+    found = re.search(r"playlist[/:]([A-Za-z0-9]{22})(?![A-Za-z0-9])", text) or re.fullmatch(r"([A-Za-z0-9]{22})", text)
+    if not found:
+        raise SyncError("bad_link")
+    return found[1]
+
+
+class SpotifyPublic:
+    def __init__(self):
+        self.partial = False                    # True when the last playlist may be longer than what was read
+
+    def _entity(self, playlist: str) -> dict:
+        for attempt in range(4):
+            try:
+                r = requests.get(f"https://open.spotify.com/embed/playlist/{playlist}", timeout=30,
+                                 headers={"User-Agent": "Mozilla/5.0 PlaylistSync", "Accept-Language": "en"})
+            except requests.RequestException as e:
+                if attempt == 3:
+                    raise SyncError("offline", service="spotify") from e
+                time.sleep(2 ** attempt)
+                continue
+            if r.status_code < 500 or attempt == 3:
+                break
+            time.sleep(2 ** attempt)
+        if r.status_code == 429:
+            raise RateLimited("spotify", 600)
+        if r.status_code == 404:
+            raise SyncError("not_public")
+        if not r.ok:
+            raise SyncError("service", service="spotify", status=r.status_code)
+        r.encoding = "utf-8"
+        try:
+            page = json.loads(NEXT_DATA.search(r.text)[1])["props"]["pageProps"]
+            if "status" in page or "forbiddenReason" in page:
+                raise SyncError("not_public")
+            entity = page["state"]["data"]["entity"]
+            if not isinstance(entity["trackList"], list):
+                raise TypeError
+            return entity
+        except (TypeError, KeyError, ValueError) as e:
+            raise SyncError("spotify_changed") from e
+
+    def name(self, playlist: str) -> str:
+        entity = self._entity(playlist)
+        return entity.get("title") or entity.get("name") or "Spotify"
+
+    def read(self, playlist: str) -> list[Track]:
+        rows = self._entity(playlist)["trackList"]
+        self.partial = len(rows) >= PUBLIC_LIMIT
+        out = []
+        for row in rows:
+            kind, _, key = (row.get("uri") or "").rpartition(":")
+            if kind == "spotify:track":
+                # Artists are joined by a comma and a hard space, which keeps "Tyler, The Creator" whole.
+                names = (row.get("subtitle") or "").split(",\u00a0")
+                out.append(Track(key, row.get("title") or "", [n.replace("\u00a0", " ").strip() for n in names if n.strip()],
+                                 round((row.get("duration") or 0) / 1000) or None))
+        return out
+
+    def _read_only(self, *_):
+        raise SyncError("needs_premium")
+
+    find = add = remove = create = _read_only

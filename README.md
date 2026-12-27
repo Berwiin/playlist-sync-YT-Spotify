@@ -22,11 +22,31 @@ Program není podepsaný placeným certifikátem, proto ta varování.
 
 ### První nastavení (asi 5 minut)
 
-**Spotify** (tvůj účet musí mít Premium)
+Program nabízí u Spotify dvě možnosti:
+
+| | S Premium | Bez Premium |
+|---|---|---|
+| Směr | oběma směry nebo jen jedním | jen ze Spotify do YouTube Music |
+| Playlisty | i soukromé | jen veřejné |
+| Délka playlistu | bez omezení | jen prvních 100 skladeb |
+| Nastavení | vlastní Client ID | stačí odkaz na playlist |
+
+**Spotify s Premium**
 
 1. Otevři [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) a klikni na **Create app**. Název i popis si vymysli, zaškrtni **Web API**.
 2. Do **Redirect URIs** vlož adresu, kterou ti ukáže program, obvykle `http://127.0.0.1:43117/callback`.
 3. Zkopíruj **Client ID** do programu a klikni na **Připojit**. Client Secret není potřeba.
+
+**Spotify bez Premium**
+
+1. Zvol **Bez Premium** a klikni na **Pokračovat bez Premium**. Nikam se nepřihlašuješ.
+2. U každé dvojice vlož odkaz na svůj playlist (Sdílet, Kopírovat odkaz na playlist). Playlist musí být ve Spotify veřejný.
+
+Spotify přidává nové skladby na konec, takže u playlistu delšího než 100 skladeb se nové přírůstky nepřenesou. Pomůže ho rozdělit na kratší.
+
+Tahle možnost čte veřejný přehrávač, který Spotify nabízí k vložení na weby. Není to oficiální rozhraní pro programy a podmínky Spotify automatické čtení stránek omezují, takže ho používej s rozumem a počítej s tím, že může přestat fungovat.
+
+Chceš oba směry bez vlastního Premium? Spotify povoluje, aby ti Client ID půjčil někdo, kdo Premium má. Ve své aplikaci tě přidá v **User Management** (nejvýš 5 lidí) a ty zvolíš možnost **S Premium**.
 
 **YouTube Music**
 
@@ -44,7 +64,7 @@ Pak už jen **Přidat dvojici**, vybrat playlisty a hotovo.
 * **Pořadí** skladeb nesrovnává, nové přidává na konec.
 * **Oblíbené skladby** a podcasty neumí, jen běžné playlisty.
 * Okno můžeš zavřít, program běží na pozadí. Zapni **Spouštět po přihlášení k počítači** a nemusíš na něj myslet.
-* Spotify vyžaduje **nové přihlášení každých 6 měsíců**. Program ti ukáže, do kdy.
+* S Premium vyžaduje Spotify **nové přihlášení každých 6 měsíců**. Program ti ukáže, do kdy.
 
 ### Kde jsou moje účty
 
@@ -87,7 +107,8 @@ Get `PlaylistSync.exe` (Windows 10 and 11, no installation, no administrator rig
 
 ### Setup
 
-1. **Spotify** (your account needs Premium): create an app at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), tick **Web API**, paste the redirect address shown in the program (usually `http://127.0.0.1:43117/callback`) and copy the **Client ID** into the program. No client secret is needed.
+1. **Spotify with Premium** (both ways, private playlists too, any length): create an app at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), tick **Web API**, paste the redirect address shown in the program (usually `http://127.0.0.1:43117/callback`) and copy the **Client ID** into the program. No client secret is needed.
+   **Spotify without Premium** (only from Spotify to YouTube Music, only public playlists, only the first 100 songs): pick **Without Premium** and paste a link to your public playlist for each pair. This reads the player Spotify offers for embedding on websites. It is not an official interface for programs and Spotify's terms restrict automated reading of its pages, so use it sensibly and expect that it may stop working. Someone with Premium can also lend you their Client ID by adding you in **User Management** (5 people at most), which gives you both ways.
 2. **YouTube Music**: click **Connect** and sign in to Google in the separate browser window. It closes by itself.
 3. **Add a pair**, pick the playlists, done.
 
@@ -97,7 +118,7 @@ Get `PlaylistSync.exe` (Windows 10 and 11, no installation, no administrator rig
 * If a large part of a playlist vanishes at once, nothing is deleted and the program asks first.
 * Live, remix, acoustic and sped up versions are not treated as the same song. Songs that were not found are listed and tried again in a week.
 * Order is not synced. Liked songs and podcasts are not supported.
-* Spotify requires a new sign in every 6 months.
+* With Premium, Spotify requires a new sign in every 6 months.
 
 ### Your accounts
 

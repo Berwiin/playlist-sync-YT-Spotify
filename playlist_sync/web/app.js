@@ -7,6 +7,11 @@ cs: {
  sp1: "Otevři", sp2: "a vytvoř aplikaci (Create app). Název si zvol libovolný, zaškrtni Web API.", sp3: "Do Redirect URIs vlož přesně:", sp4: "Zkopíruj Client ID a vlož ho sem:",
  spwhy: "Spotify povoluje jedné takové aplikaci jen pár lidí, proto si každý zakládá svoji. Je zdarma, ale tvůj účet musí mít Premium.", clientid: "Client ID, 32 znaků",
  spage: "Spotify chce přihlášení obnovit každých 6 měsíců, tady do {t}.",
+ prem: "S Premium", premd: "(oběma směry, i soukromé playlisty, bez omezení délky)", free: "Bez Premium", freed: "(jen ze Spotify do YouTube Music, jen veřejné playlisty, jen prvních 100 skladeb)",
+ free1: "Ke Spotify se nepřihlašuješ a nic nezakládáš. U každé dvojice jen vložíš odkaz na svůj veřejný playlist.", freeon: "Pokračovat bez Premium", freewho: "Bez Premium, přes veřejné odkazy", toprem: "Přejít na Premium",
+ freetip: "Chceš oba směry i bez vlastního Premium? Spotify dovoluje, aby ti Client ID půjčil někdo, kdo Premium má. V User Management své aplikace tě přidá podle mailu (nejvýš 5 lidí) a ty zvolíš možnost S Premium.",
+ splink: "Odkaz na veřejný playlist", splinkh: "Ve Spotify: Sdílet, Kopírovat odkaz na playlist. Musí být veřejný.", freeonly: "Tenhle směr potřebuje Premium", free100: "Bez Premium vidím jen prvních 100 skladeb. Co je v playlistu dál, se nepřenese.",
+ e_bad_link: "Tohle není odkaz na playlist. Má vypadat jako open.spotify.com/playlist/ a za tím 22 znaků.", e_not_public: "Playlist nejde otevřít. Zkontroluj odkaz a nastav ho ve Spotify jako veřejný.", e_spotify_changed: "Spotify změnilo svoji stránku a program ji neumí přečíst. Stáhni novější verzi, nebo použij možnost S Premium.", e_needs_premium: "Na tohle je potřeba možnost S Premium.",
  ytwhy: "Otevře se samostatné okno prohlížeče. Přihlas se v něm ke Google účtu, který používáš v YouTube Music, a okno se samo zavře.", ytwait: "Čekám na přihlášení v otevřeném okně", cancel: "Zrušit",
  ytalt: "Okno nefunguje? Vložit hlavičky ručně", ytaltd: "Na music.youtube.com otevři v prohlížeči nástroje pro vývojáře (F12), záložku Síť, klikni na libovolný požadavek browse a zkopíruj celé hlavičky požadavku.", paste: "Použít hlavičky",
  pairs: "Propojené playlisty", add: "Přidat dvojici", newlist: "Vytvořit nový se stejným názvem", choose: "Vyber playlist", save: "Propojit", loading: "Načítám playlisty z obou služeb",
@@ -34,6 +39,11 @@ en: {
  sp1: "Open", sp2: "and create an app. Any name works, tick Web API.", sp3: "Paste exactly this into Redirect URIs:", sp4: "Copy the Client ID and paste it here:",
  spwhy: "Spotify allows only a few people per app like this, so everyone creates their own. It is free, but your account needs Premium.", clientid: "Client ID, 32 characters",
  spage: "Spotify wants a new sign in every 6 months, here by {t}.",
+ prem: "With Premium", premd: "(both ways, private playlists too, any length)", free: "Without Premium", freed: "(only from Spotify to YouTube Music, only public playlists, only the first 100 songs)",
+ free1: "You do not sign in to Spotify or create anything. For each pair you just paste a link to your public playlist.", freeon: "Continue without Premium", freewho: "Without Premium, through public links", toprem: "Switch to Premium",
+ freetip: "Want both ways without your own Premium? Spotify allows someone with Premium to lend you their Client ID. They add you by email in User Management of their app (5 people at most) and you pick With Premium.",
+ splink: "Link to a public playlist", splinkh: "In Spotify: Share, Copy link to playlist. It must be public.", freeonly: "This direction needs Premium", free100: "Without Premium only the first 100 songs are visible. Anything further down is not carried over.",
+ e_bad_link: "This is not a playlist link. It should look like open.spotify.com/playlist/ followed by 22 characters.", e_not_public: "The playlist cannot be opened. Check the link and make the playlist public in Spotify.", e_spotify_changed: "Spotify changed its page and the program cannot read it. Get a newer version or use With Premium.", e_needs_premium: "This needs the With Premium option.",
  ytwhy: "A separate browser window opens. Sign in to the Google account you use in YouTube Music and the window closes by itself.", ytwait: "Waiting for you to sign in in the open window", cancel: "Cancel",
  ytalt: "Window not working? Paste headers by hand", ytaltd: "On music.youtube.com open the developer tools (F12), the Network tab, click any browse request and copy all of its request headers.", paste: "Use headers",
  pairs: "Linked playlists", add: "Add a pair", newlist: "Create a new one with the same name", choose: "Pick a playlist", save: "Link", loading: "Loading playlists from both services",
@@ -110,15 +120,24 @@ function spotifyCard() {
   const a = S.accounts.spotify, card = h("div", {class: "card sp"}, h("h2", {}, "Spotify"));
   const expired = S.pairs.some(p => p.last?.error?.code === "need_login" && p.last.error.service === "spotify");
   const login = id => act("/api/spotify/login", {client_id: id});
-  if (a) card.append(h("p", {class: "who"}, a.name),
+  if (a?.free) card.append(h("p", {class: "who"}, t("freewho")), h("p", {class: "small soft"}, t("freed")),
+    h("div", {class: "row"}, btn(t("toprem"), () => { ui.plan = "prem"; act("/api/spotify/logout"); })), h("p", {class: "small soft"}, t("freetip")));
+  else if (a) card.append(h("p", {class: "who"}, a.name),
     h("p", {class: "small soft"}, t("spage", {t: new Date((a.since + 180 * 86400) * 1000).toLocaleDateString(lang() === "cs" ? "cs-CZ" : "en-GB", {day: "numeric", month: "long", year: "numeric"})})),
     h("div", {class: "row"}, btn(t("again"), () => login(a.client_id), expired ? "main" : ""), btn(t("disconnect"), () => act("/api/spotify/logout"), "plain")));
-  else card.append(h("ol", {},
+  else {
+    const plan = ui.plan || "prem";
+    card.append(h("div", {class: "plans"}, ["prem", "free"].map(p => h("label", {class: "plan"},
+      h("input", {type: "radio", name: "plan", id: "plan" + p, checked: plan === p, onchange: () => { ui.plan = p; draw(true); }}),
+      h("span", {}, h("b", {}, t(p)), " ", h("span", {class: "small soft"}, t(p + "d")))))));
+    if (plan === "free") card.append(h("p", {}, t("free1")), btn(t("freeon"), () => act("/api/spotify/free"), "main"), h("p", {class: "small soft"}, t("freetip")));
+    else card.append(h("ol", {},
       h("li", {}, t("sp1") + " ", h("a", {href: "https://developer.spotify.com/dashboard", target: "_blank", rel: "noreferrer", style: "color:inherit"}, "developer.spotify.com/dashboard"), " " + t("sp2")),
       h("li", {}, t("sp3") + " ", h("code", {}, S.redirect)), h("li", {}, t("sp4"))),
     field("input", "clientid", {type: "text", placeholder: t("clientid"), "aria-label": "Client ID", spellcheck: "false", autocomplete: "off"}),
     h("div", {class: "row", style: "margin-top:10px"}, btn(t("connect"), () => login(ui.clientid || ""), "main")),
     h("p", {class: "small soft"}, t("spwhy")));
+  }
   if (S.sp_error) card.append(h("div", {class: "bad", role: "alert"}, err(S.sp_error)));
   return card;
 }
@@ -141,7 +160,7 @@ function pairCard(p) {
   const dir = [["yt2sp", "←"], ["both", "⇄"], ["sp2yt", "→"]];
   const card = h("div", {class: "pair"}, h("div", {class: "wire"},
     h("div", {}, h("span", {class: "lab sp"}, "Spotify"), h("b", {}, p.sp_name)),
-    h("div", {class: "dir", role: "group"}, dir.map(([m, s]) => btn(s, () => change({mode: m}), "", {title: t(m), "aria-label": t(m), "aria-pressed": String(p.mode === m)}))),
+    h("div", {class: "dir", role: "group"}, dir.map(([m, s]) => btn(s, () => change({mode: m}), "", {disabled: S.free && m !== "sp2yt", title: S.free && m !== "sp2yt" ? t("freeonly") : t(m), "aria-label": t(m), "aria-pressed": String(p.mode === m)}))),
     h("div", {class: "r"}, h("span", {class: "lab yt"}, "YouTube Music"), h("b", {}, p.yt_name))));
   if (S.running === p.id) {
     const g = S.progress;
@@ -154,6 +173,7 @@ function pairCard(p) {
     const text = t(a + r ? "result" : "nochange", {t: at[0].toUpperCase() + at.slice(1), a, r});
     card.append(h("p", {class: "small", style: "margin-top:12px"}, text, " ", h("span", {class: "soft"}, t("linked", {n: p.linked}) + ".")));
   }
+  if (S.free && p.linked + p.failed.length >= 100) card.append(h("p", {class: "small soft"}, t("free100")));
   if (p.failed.length) card.append(h("details", {open: !!ui["lost" + p.id], ontoggle: e => ui["lost" + p.id] = e.target.open}, h("summary", {}, t("lost", {n: p.failed.length})),
     h("p", {class: "small soft"}, t("lostd")), h("ul", {class: "lost small"}, p.failed.map(f => h("li", {}, `${f.artist}: ${f.title} `, h("span", {class: "soft"}, `(${t("on" + f.side)})`))))));
   card.append(h("div", {class: "foot"}, h("div", {class: "row", style: "gap:20px"},
@@ -170,15 +190,20 @@ function addCard() {
       lists[side].map(p => h("option", {value: p.id}, p.name + (p.count != null ? ` (${p.count})` : ""))));
     el.value = ui["pick" + side] || ""; return h("div", {}, h("label", {class: "lab " + side, for: "pick" + side}, NAMES[side]), el);
   };
+  const link = () => h("div", {}, h("label", {class: "lab sp", for: "splink"}, "Spotify: " + t("splink")),
+    h("input", {id: "splink", type: "text", value: ui.picksp || "", placeholder: "https://open.spotify.com/playlist/", spellcheck: "false", autocomplete: "off",
+      oninput: e => { ui.picksp = e.target.value; document.getElementById("link").disabled = !(ui.picksp && ui.pickyt); }}), h("p", {class: "small soft"}, t("splinkh")));
   const a = ui.picksp, b = ui.pickyt, ready = a && b && !(a === "new" && b === "new");
   const name = (side, id) => lists[side].find(p => p.id === id)?.name || "";
-  return h("div", {class: "pair"}, h("div", {class: "new"}, pick("sp"), pick("yt")), h("div", {class: "row", style: "margin-top:14px"},
+  return h("div", {class: "pair"}, h("div", {class: "new"}, S.free ? link() : pick("sp"), pick("yt")), h("div", {class: "row", style: "margin-top:14px"},
     btn(t("save"), async () => {
-      const r = await act("/api/pairs/save", {sp: a === "new" ? "" : a, yt: b === "new" ? "" : b, sp_name: name("sp", a), yt_name: name("yt", b), mode: "both", deletes: false});
+      const a = ui.picksp, b = ui.pickyt;
+      const r = await act("/api/pairs/save", {sp: a === "new" ? "" : a, yt: b === "new" ? "" : b, sp_name: name("sp", a), yt_name: name("yt", b), mode: S.free ? "sp2yt" : "both", deletes: false});
       if (!r.error) { adding = false; ui.picksp = ui.pickyt = ""; act("/api/sync"); }
-    }, "main", {disabled: !ready}), btn(t("cancel"), () => { adding = false; draw(true); })));
+    }, "main", {disabled: !ready, id: "link"}), btn(t("cancel"), () => { adding = false; draw(true); })));
 }
 async function openAdd() {
+  ui.picksp = ui.pickyt = "";
   adding = true; lists = null; note = null; draw(true);
   const r = await call("/api/playlists").catch(() => ({error: {code: "bad_request"}}));
   if (r.error) { note = r.error; adding = false; } else lists = r;

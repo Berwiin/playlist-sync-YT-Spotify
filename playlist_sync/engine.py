@@ -64,6 +64,8 @@ def sync_pair(pair: dict, state: dict, sides: dict, *, emit=lambda *a, **k: None
             keep.append(link)
         elif link.get("gone"):
             keep.append(link)
+        elif getattr(sides[side], "partial", False):
+            keep.append(link)                 # only a part of the playlist is visible, so nothing proves a removal
         elif not link.get("ok"):
             # We added it, but the service never showed it. Try once more, then give up.
             link["tries"] = link.get("tries", 0) + 1

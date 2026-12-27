@@ -10,7 +10,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from .engine import empty_state, sync_pair
 from .model import SyncError
-from .spotify import Spotify
+from .spotify import Spotify, SpotifyPublic
 from .ytm import YouTubeMusic
 
 
@@ -45,7 +45,11 @@ def main(state_file: str) -> int:
         memory["spotify"] = token
         save()
 
-    sides = {"sp": Spotify(memory.get("spotify") or config["spotify"], on_token), "yt": YouTubeMusic(config["youtube"])}
+    if config["spotify"].get("free"):
+        spotify = SpotifyPublic()
+    else:
+        spotify = Spotify(memory.get("spotify") or config["spotify"], on_token)
+    sides = {"sp": spotify, "yt": YouTubeMusic(config["youtube"])}
     bad = 0
     for number, pair in enumerate(config["pairs"], 1):
         state = memory["states"].setdefault(pair["id"], empty_state())
