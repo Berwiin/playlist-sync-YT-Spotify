@@ -127,7 +127,7 @@ function field(tag, key, attrs) {
   el.value = ui[key] ?? ""; return el;
 }
 
-const programLink = () => h("p", {class: "small"}, h("a", {href: "https://github.com/Berwiin/playlist-sync/releases/latest", target: "_blank", rel: "noreferrer", style: "color:inherit"}, t("webprog")));
+const programLink = () => h("p", {class: "small"}, h("a", {href: "https://github.com/Berwiin/playlist-sync-YT-Spotify/releases/latest", target: "_blank", rel: "noreferrer", style: "color:inherit"}, t("webprog")));
 function spotifyCard() {
   const a = S.accounts.spotify, card = h("div", {class: "card sp"}, h("h2", {}, "Spotify"));
   const expired = S.pairs.some(p => p.last?.error?.code === "need_login" && p.last.error.service === "spotify");

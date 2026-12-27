@@ -20,7 +20,7 @@ V [Releases](../../releases/latest) si stáhni:
 
 Program není podepsaný placeným certifikátem, proto ta varování.
 
-Nebo použij [webovou verzi](https://berwiin.github.io/playlist-sync/), ta se nestahuje vůbec.
+Nebo použij [webovou verzi](https://berwiin.github.io/playlist-sync-YT-Spotify/), ta se nestahuje vůbec.
 
 ### Co si vybrat
 
@@ -127,7 +127,7 @@ Pick a playlist on Spotify and one on YouTube Music and the program keeps them t
 
 Get `PlaylistSync.exe` (Windows 10 and 11, no installation, no administrator rights) or `PlaylistSync-Mac.zip` (Apple silicon) from [Releases](../../releases/latest). The program is not signed with a paid certificate, so Windows asks for **More info → Run anyway** and macOS for **System Settings → Privacy & Security → Open Anyway**.
 
-There is also a [web version](https://berwiin.github.io/playlist-sync/) with nothing to download. It works only while the page is open (a missed sync is caught up when you open it), needs Spotify Premium or a lent Client ID, needs your own Google Client ID and can add about 100 new songs a day to YouTube Music. The page shows the steps. It has no server: everything stays in your browser, so do not use it on a shared computer.
+There is also a [web version](https://berwiin.github.io/playlist-sync-YT-Spotify/) with nothing to download. It works only while the page is open (a missed sync is caught up when you open it), needs Spotify Premium or a lent Client ID, needs your own Google Client ID and can add about 100 new songs a day to YouTube Music. The page shows the steps. It has no server: everything stays in your browser, so do not use it on a shared computer.
 
 ### Setup of the program
 
