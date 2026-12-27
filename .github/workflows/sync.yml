@@ -1,0 +1,49 @@
+# Runs the sync on GitHub, twice a day. It does nothing until you add the secret SYNC_CONFIG.
+name: Sync
+on:
+  schedule:
+    - cron: "17 5,17 * * *"   # UTC
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SYNC_CONFIG: ${{ secrets.SYNC_CONFIG }}
+    steps:
+      - id: ready
+        run: |
+          if [ -n "$SYNC_CONFIG" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
+          else echo "::notice::The secret SYNC_CONFIG is not set, so there is nothing to sync."; fi
+      - if: steps.ready.outputs.yes
+        uses: actions/checkout@v7
+      - if: steps.ready.outputs.yes
+        uses: actions/setup-python@v7
+        with: {python-version: "3.13", cache: pip}
+      - if: steps.ready.outputs.yes
+        run: pip install -q -r requirements.txt
+      - name: Load the encrypted memory
+        if: steps.ready.outputs.yes
+        run: |
+          mkdir -p state
+          if git ls-remote --exit-code origin refs/heads/sync-state > /dev/null; then
+            git fetch -q --depth 1 origin sync-state
+            git show FETCH_HEAD:memory.bin > state/memory.bin
+          fi
+      - name: Sync
+        if: steps.ready.outputs.yes
+        run: python -m playlist_sync --cloud state/memory.bin
+      - name: Store the encrypted memory
+        if: always() && steps.ready.outputs.yes && hashFiles('state/memory.bin') != ''
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd state
+          git init -q -b sync-state
+          git add memory.bin
+          git -c user.name=playlist-sync -c user.email=playlist-sync@users.noreply.github.com commit -qm "Encrypted memory"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" sync-state

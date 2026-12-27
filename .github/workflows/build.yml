@@ -1,0 +1,68 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/app.png"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q -r requirements.txt pytest
+      - run: python -m pytest -q tests
+      - name: Live search on YouTube Music (no account)
+        continue-on-error: true
+        run: python tests/live_search.py
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -q -r requirements.txt pyinstaller pillow pytest
+      - run: python -m pytest -q tests
+      - name: Windows program in one file
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name PlaylistSync --icon docs/icon.png --add-data "playlist_sync/web;playlist_sync/web" --collect-data ytmusicapi run.py
+          mkdir out && cp dist/PlaylistSync.exe out/
+          powershell -Command "Start-Process -Wait out/PlaylistSync.exe -ArgumentList '--selftest','report.json'"
+          cat report.json; grep -q '"ok": true' report.json
+          python tests/real_start.py out/PlaylistSync.exe
+      - name: Mac app
+        if: runner.os == 'macOS'
+        run: |
+          pyinstaller --noconfirm --windowed --name PlaylistSync --icon docs/icon.png --osx-bundle-identifier com.playlistsync.app --add-data "playlist_sync/web:playlist_sync/web" --collect-data ytmusicapi run.py
+          /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" dist/PlaylistSync.app/Contents/Info.plist
+          codesign --force --deep -s - dist/PlaylistSync.app
+          dist/PlaylistSync.app/Contents/MacOS/PlaylistSync --selftest report.json || true
+          cat report.json; grep -q '"ok": true' report.json
+          python tests/real_start.py dist/PlaylistSync.app/Contents/MacOS/PlaylistSync
+          mkdir out && ditto -c -k --keepParent dist/PlaylistSync.app out/PlaylistSync-Mac.zip
+      - uses: actions/upload-artifact@v7
+        with: {name: "${{ runner.os }}", path: out}
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {path: files, merge-multiple: true}
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Playlist Sync $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

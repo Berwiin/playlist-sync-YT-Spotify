@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+*.spec
+state/
+venv/
+.venv/
+
+# sign in data never belongs here
+secrets.bin
+data.json
+browser.json
+oauth.json
+*.cookie
+.env
